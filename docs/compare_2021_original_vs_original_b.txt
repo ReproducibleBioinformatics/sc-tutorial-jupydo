@@ -1,0 +1,28 @@
+cells: 119 / 119; text outputs different in 0 cells: []
+shape: (12457, 12818) (12457, 12818) same cells: True
+obs sample: 0 cells with a different value
+obs region: 0 cells with a different value
+obs donor: 0 cells with a different value
+obs n_counts: max difference 0
+obs log_counts: max difference 0
+obs n_genes: max difference 0
+obs mt_frac: max difference 0
+obs size_factors: max difference 0
+obs S_score: max difference 2.83e-07
+obs G2M_score: max difference 2.53e-07
+obs phase: 0 cells with a different value
+obs louvain_r1: 0 cells with a different value
+obs louvain_r0.5: 0 cells with a different value
+obs Enterocyte_marker_expr: max difference 0
+obs Stem_marker_expr: max difference 0
+obs louvain_r0.5_entero_sub: 0 cells with a different value
+obs louvain_r0.5_entero_mat_sub: 0 cells with a different value
+obs louvain_final: 0 cells with a different value
+obs prox_dist: 0 cells with a different value
+obs umap_density_prox_dist: max difference 0
+obsm X_diffmap: max difference 0
+obsm X_draw_graph_fa: max difference 0
+obsm X_pca: max difference 0
+obsm X_tsne: max difference 70.6
+obsm X_umap: max difference 0
+X: max difference 0

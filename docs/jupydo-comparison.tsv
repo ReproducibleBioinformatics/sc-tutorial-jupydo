@@ -1,5 +1,5 @@
 env	result
 2019	identical: cell outputs, every cluster label, PCA, UMAP, X. Differs: t-SNE (multithreaded) and cell-cycle scores (1e-15)
 200402	identical: cell outputs, every cluster label, PCA, UMAP, X. Differs: t-SNE and cell-cycle scores (3e-7), as between two runs of the image itself
-210114	identical: every cluster label, PCA, UMAP, X. Differs: t-SNE and cell-cycle scores (3e-7), as between two runs of the image itself [two-run check in progress]
+210114	identical: every cluster label, PCA, UMAP, X. Differs: t-SNE and cell-cycle scores (3e-7), as between two runs of the image itself; one empty line in one cell log
 211119	identical in everything: cell outputs, clusters, PCA, t-SNE, UMAP, X (difference 0)

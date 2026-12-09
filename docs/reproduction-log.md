@@ -81,7 +81,7 @@ personal user), and the two runs compared with `scripts/compare.py`:
 |---|---|
 | 211119 | identical: 119/119 cell outputs; the final AnnData (12457 cells x 12818 genes): every cluster label, score, PCA, tSNE, UMAP, diffusion map, X, difference 0 |
 | 200402 | identical except the tSNE and the cell-cycle scores (max 3e-7); two runs of the authors' image WITHOUT JupyDo differ in exactly the same way (multithreaded MulticoreTSNE, float rounding): the image's own run-to-run variation |
-| 210114 | identical except the tSNE and the cell-cycle scores (max 3e-7), as for 200402 [second run of the image without JupyDo in progress] |
+| 210114 | identical except the tSNE and the cell-cycle scores (max 3e-7) and one empty line in the log of cell 16; two runs of the authors' image without JupyDo differ in the same way (tSNE, scores 2.8e-7) |
 | 2019 (rebuilt) | identical except the tSNE (multithreaded) and the cell-cycle scores (1e-15) |
 
 ## A fourth image: the 2019 environment
