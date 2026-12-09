@@ -69,5 +69,5 @@ Two runs can be compared (cell outputs, cluster of every cell, embeddings, expre
 Tutorial and images: M. D. Luecken, F. J. Theis and co-authors (Mol Syst Biol 15:e8746,
 2019). Data: Haber et al., Nature 551:333-339 (2017), GEO GSE92332.
 
-The first, independent reproduction was done by Filippo ([Sourdv/sc-tutorial](https://github.com/Sourdv/sc-tutorial)):
+The first, independent reproduction was done by Filippo Dalla Volta ([@Sourdv](https://github.com/Sourdv), [Sourdv/sc-tutorial](https://github.com/Sourdv/sc-tutorial)):
 it found the same 8 clusters and the first fixes, and was the starting point of this work.
