@@ -16,8 +16,9 @@ In short:
   continuum is split differently);
 - the authors' images are on Debian 10/11, which JupyDo does not build: JupyDo is added
   by hand (`docker/`), and it does not change the results;
-- a fourth image rebuilds the environment that produced the published results, as far as
-  it can be known today (in progress).
+- a fourth image rebuilds the environment that produced the published results from the
+  versions the notebook prints: there the authors' notebook runs unchanged and finds the
+  published 9 clusters (within 1% of the cells).
 
 Details: [docs/reproduction-log.md](docs/reproduction-log.md).
 
@@ -25,7 +26,8 @@ Details: [docs/reproduction-log.md](docs/reproduction-log.md).
 
 1. In the spawn form, "Custom Image": one of
    `ghcr.io/reproduciblebioinformatics/sc-tutorial-jupydo:200402`, `:210114` or `:211119`
-   (the authors' tags; `211119` is their `latest`), and tick **"Use the image as it is"**.
+   (the authors' tags; `211119` is their `latest`), or `:2019` (the rebuilt 2019
+   environment), and tick **"Use the image as it is"**.
 2. In a terminal:
 
    ```bash
@@ -58,8 +60,10 @@ Two runs can be compared (cell outputs, cluster of every cell, embeddings, expre
 |---|---|
 | `notebooks/original_1906.ipynb` | the authors' notebook, as published (commit `12a86e1`) |
 | `notebooks/patched_<tag>.ipynb` | the same with the fixes that image needs (`scripts/patch.py` makes them) |
+| `docker-2019/` | the environment of the published run (June 2019), rebuilt |
+| `docs/figure.png` | the summary figure (`scripts/make_figure.py`) |
 | `docker/Dockerfile.jupydo` | adds JupyDo to an image JupyDo does not build: [docs/add-jupydo-to-your-image.md](docs/add-jupydo-to-your-image.md) |
-| `.github/workflows/build.yml` | builds the three images with JupyDo and publishes them on ghcr.io |
+| `.github/workflows/build.yml` | builds the four images with JupyDo and publishes them on ghcr.io |
 | `images.txt` | the authors' images, pinned by digest |
 | `scripts/` | data download (with checksums), run, comparison |
 | `docs/reproduction-log.md` | every problem and fix, the comparisons |

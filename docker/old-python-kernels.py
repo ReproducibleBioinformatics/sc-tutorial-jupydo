@@ -27,4 +27,7 @@ for r in results:
         continue
     r.update(kernel=name, ok=True, error=None)
     print("[old Python] {} -> kernel (its own ipykernel)".format(r["display_name"]))
+# as the builder does after registering: a kernel spec the image already had for one of
+# these Pythons is a duplicate and is removed (the others get the full path of their Python)
+rk.fix_image_kernels(results)
 json.dump(results, open(rk.RESULT, "w"), indent=1)

@@ -81,11 +81,48 @@ personal user), and the two runs compared with `scripts/compare.py`:
 |---|---|
 | 211119 | identical: 119/119 cell outputs; the final AnnData (12457 cells x 12818 genes): every cluster label, score, PCA, tSNE, UMAP, diffusion map, X, difference 0 |
 | 200402 | identical except the tSNE and the cell-cycle scores (max 3e-7); two runs of the authors' image WITHOUT JupyDo differ in exactly the same way (multithreaded MulticoreTSNE, float rounding): the image's own run-to-run variation |
-| 210114 | (in progress) |
+| 210114 | identical except the tSNE and the cell-cycle scores (max 3e-7), as for 200402 [second run of the image without JupyDo in progress] |
+| 2019 (rebuilt) | identical except the tSNE (multithreaded) and the cell-cycle scores (1e-15) |
 
 ## A fourth image: the 2019 environment
 
-(in progress) An image with the versions printed by the notebook of June 2019 (scanpy at
-commit `740c557`, anndata 0.6.22rc1, Python 3.6, ...), to see whether the published 9
-clusters come back. The R packages' versions were never recorded: Bioconductor as of June
-2019.
+`docker-2019/` rebuilds the environment of the published run from the versions the
+notebook of June 2019 prints: scanpy at commit `740c557` (`1.4.3+80.g740c557d`), anndata
+0.6.22rc1, umap 0.3.9, numpy 1.16.2, scipy 1.3.0, pandas 0.24.1, scikit-learn 0.20.2,
+statsmodels 0.10.0rc2, python-igraph 0.7.1, louvain 0.6.1, Python 3.6; every other Python
+package as on PyPI on 2019-06-25 (`requirements-2019.lock`); R 3.6.0 and Bioconductor 3.9
+(the R versions were never recorded; Bioconductor serves only the last version of a
+release, so CRAN as of its last day, 2019-10-29); Debian 9 from archive.debian.org.
+
+In it the authors' notebook runs **unchanged, with no error**, and finds the published
+**9 clusters**:
+
+| Cluster | Published (2019) | Rebuilt 2019 environment |
+|---|---|---|
+| TA | 2361 | 2478 |
+| EP (early) | 2246 | 2308 |
+| Stem | 2099 | 2110 |
+| Goblet | 1804 | 1809 |
+| EP (stress) | 1479 | 1382 |
+| Enterocyte | 1309 | 1216 |
+| Paneth | 646 | 641 |
+| Enteroendocrine | 268 | 268 |
+| Tuft | 245 | 245 |
+
+The remaining differences (at most 117 cells, under 1%) are in the stem/progenitor
+continuum; the notebook's own warning about randomized PCA "not exactly reproducible across
+different computational platforms" (cell 16) and the unrecorded R versions are the likely
+causes. Problems met building it: python-igraph 0.7.1 and louvain 0.6.1 download their C
+core from a site that no longer exists (igraph 0.7.1 from Debian 9 instead); `uv` no
+longer supports Python 3.6 (pypi-timemachine instead); Debian 9's archive signing keys have
+expired; R built without X11 needs `bitmapType = "cairo"` for the notebook's plots.
+
+## Agreement between environments
+
+Cell by cell, the clusters of different environments agree only partly (adjusted Rand
+index of `louvain_r0.5`): 200402 and 210114 give identical clusters (1.00); 211119 vs them
+0.71; the rebuilt 2019 environment vs the images 0.52-0.58. The distinct cell types are the
+same everywhere (`docs/figure.png`, panel b); the stem/progenitor continuum is split
+differently.
+
+![Summary figure](figure.png)

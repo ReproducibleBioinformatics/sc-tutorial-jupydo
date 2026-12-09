@@ -18,6 +18,8 @@ set -euo pipefail
 L="$1"
 . /etc/os-release
 D="${ID}-${VERSION_ID}"
+# (Debian 9 and older have no VERSION_CODENAME: it is in VERSION, e.g. "9 (stretch)")
+VERSION_CODENAME="${VERSION_CODENAME:-$(echo "${VERSION:-}" | sed -n 's/.*(\(.*\)).*/\1/p')}"
 export DEBIAN_FRONTEND=noninteractive
 APT=()
 if [ "$ID" = debian ]; then
@@ -32,7 +34,16 @@ if [ "$ID" = debian ]; then
        -o Dir::State::Lists=/tmp/jupydo-apt/lists -o Acquire::Check-Valid-Until=false \
        -o Acquire::Retries=5)
 fi
-apt-get "${APT[@]}" update
+if [ "$ID" != debian ]; then
+  apt-get update
+elif ! apt-get "${APT[@]}" update || ! ls /tmp/jupydo-apt/lists | grep -q _Packages; then
+  # a release that had already left the main archive on that date (e.g. Debian 9 for an
+  # image built after 2023): archive.debian.org, whose old signing keys have expired
+  echo "apt sources: snapshot.debian.org has no $VERSION_CODENAME at $T: archive.debian.org"
+  printf '%s\n' "deb [trusted=yes] http://archive.debian.org/debian $VERSION_CODENAME main" > /tmp/jupydo-apt/sources.list
+  rm -rf /tmp/jupydo-apt/lists && mkdir -p /tmp/jupydo-apt/lists/partial
+  apt-get "${APT[@]}" update
+fi
 AVAILABLE="$(mktemp)"
 apt-cache "${APT[@]}" dumpavail | sed -n 's/^Package: //p' | sort -u > "$AVAILABLE"
 available() { grep -qxF "$1" "$AVAILABLE"; }
@@ -58,8 +69,18 @@ while IFS= read -r line; do
 done < "$L/apt-base.txt"
 installed() { dpkg-query -W -f '${db:Status-Abbrev} ${Package}:${Architecture} ${Version}\n' | awk '$1 == "ii" {print $2, $3}' | sort; }
 installed > /tmp/apt-before.txt
-# --no-remove: stop rather than remove a package of the image
-apt-get "${APT[@]}" install -y --no-install-recommends --no-remove "${PKGS[@]}"
+# --no-remove: never remove a package of the image. As in JupyDo's builder, a package
+# that cannot be installed without removing (or conflicting with) packages of the image
+# is skipped and listed in /opt/jupydo/apt-skipped.txt (jupydo-check reports it)
+mkdir -p /opt/jupydo && : > /opt/jupydo/apt-skipped.txt
+if ! apt-get "${APT[@]}" install -y --no-install-recommends --no-remove "${PKGS[@]}"; then
+  OK=()
+  for p in "${PKGS[@]}"; do
+    if apt-get "${APT[@]}" install -s --no-install-recommends --no-remove "${OK[@]}" "$p" >/dev/null 2>&1; then OK+=("$p")
+    else echo "$p" >> /opt/jupydo/apt-skipped.txt; echo "skipped (would remove or conflict with packages of the image): $p"; fi
+  done
+  apt-get "${APT[@]}" install -y --no-install-recommends --no-remove "${OK[@]}"
+fi
 installed > /tmp/apt-after.txt
 mkdir -p /opt/jupydo
 join /tmp/apt-before.txt /tmp/apt-after.txt | awk '$2 != $3 {print $1, $2, "->", $3}' > /opt/jupydo/apt-upgrades-online.txt
