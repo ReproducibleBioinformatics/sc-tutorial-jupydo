@@ -1,0 +1,147 @@
+# syntax=docker/dockerfile:1.7
+#
+# Adds JupyDo to an image that JupyDo's automatic build does not support (e.g. Debian 10
+# or 11). The result is started in JupyDo with "Use the image as it is".
+#
+# It does the steps of the JupyDo builder's own Dockerfile, with one difference: the
+# system packages come from the distribution's repositories (online) instead of the
+# builder's offline bundle, which exists only for the supported distributions.
+# Everything else (JupyDo's Python, the kernel registration, the entrypoint, the check)
+# is the builder's, at a pinned commit, and the Zenodo record's, checked by checksum.
+#
+# Build (from the folder of this file):
+#   docker build -f Dockerfile.jupydo --build-arg BASE_IMAGE=<your image> -t <name> .
+#
+# =======================================================================================
+# YOUR IMAGE: the only setting. Pin it by digest (image@sha256:...), so that the same
+# image is used every time. Ubuntu/Debian images only (apt), amd64 or arm64.
+# =======================================================================================
+ARG BASE_IMAGE=leanderd/single-cell-analysis@sha256:b8bcb2b2927ff2559971af85f3d7d4ba642195a355c8943bb72d126367689769
+
+# ---------------------------------------------------------------------------------------
+# Do not change below this line. Each section says what it adds and what it touches.
+# ---------------------------------------------------------------------------------------
+
+# ===== A. Download JupyDo (a separate stage: nothing of it ends up in your image except
+# what sections 2-4 copy)
+#   - the JupyDo builder at a pinned commit: its scripts and package list
+#   - JupyDo's Python (JupyterLab + JupyterHub single-user server), from the builder's
+#     Zenodo record, verified by checksum: the current bundle, and the legacy one for
+#     images with an old C library (glibc < 2.31); section 2 takes the right one
+#   - the kernel libraries (ipykernel) for each Python version, from the same record:
+#     section 3 gives them to the image's Pythons that do not have ipykernel
+FROM debian:12-slim AS jupydo
+ARG JUPYDO_BUILDER_COMMIT=c187eb460ceac3c24f5619343d532d9b7129c697
+ARG JUPYDO_ZENODO=https://zenodo.org/records/24365831/files
+ADD https://github.com/ReproducibleBioinformatics/Jupydo_Builder.git#${JUPYDO_BUILDER_COMMIT} /builder
+ADD --checksum=sha256:5bd93d1507511a37a7c5044c1880dcb869ddbc05ece031c6377383bfc70d1df7 \
+    ${JUPYDO_ZENODO}/vendor-python.tar /tmp/vendor-python.tar
+ADD --checksum=sha256:ae6c9a185b946f1a737be94855514b24499f8650f3957212fbc473ba9fe622b1 \
+    ${JUPYDO_ZENODO}/vendor-python-legacy.tar /tmp/vendor-python-legacy.tar
+ADD --checksum=sha256:3a795daceb3d453885da481a5e30791b8a9c6a1a86fe09e258d80117b838aa9e \
+    ${JUPYDO_ZENODO}/vendor-kernel-libs.tar /tmp/vendor-kernel-libs.tar
+RUN set -e; arch="$(dpkg --print-architecture)"; \
+    for b in python python-legacy; do \
+      tar -xf "/tmp/vendor-$b.tar" -C /tmp "$b/$arch"; \
+      (cd "/tmp/$b/$arch" && sha256sum -c SHA256SUMS); \
+      mkdir -p "/python/$b"; tar -xzf "/tmp/$b/$arch/python4jup.tar.gz" -C "/python/$b"; \
+      sed -n 's/^built_on=.*(glibc \([0-9.]*\)).*/\1/p' "/tmp/$b/$arch/manifest.txt" > "/python/$b/glibc"; \
+    done; \
+    tar -xf /tmp/vendor-kernel-libs.tar -C /tmp "kernel-libs/$arch"; \
+    mv "/tmp/kernel-libs/$arch" /kernel-libs; \
+    for d in /kernel-libs/cp*; do (cd "$d/site" && sha256sum --quiet -c ../SHA256SUMS); done; \
+    rm -rf /tmp/*
+
+# ===== Your image
+FROM ${BASE_IMAGE}
+USER root
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# ===== 0. What your image has, read BEFORE anything is added: its Pythons and Rs (they
+# become the kernels in section 3)
+#   adds:    /opt/jupydo/found.txt
+#   touches: nothing
+RUN --mount=type=bind,from=jupydo,source=/builder,target=/jupydo \
+    mkdir -p /opt/jupydo && sh /jupydo/modules/detect-image.sh > /opt/jupydo/found.txt \
+ && cat /opt/jupydo/found.txt
+
+# ===== 1. System packages: compilers, libraries, sudo, gosu (the builder's
+# lists/apt-base.txt). On Debian, from snapshot.debian.org as it was on the day the image
+# was built: the versions of that day, the same at every build.
+#   adds:    system packages (/usr), /opt/jupydo/apt-upgrades-online.txt
+#   touches: packages of your image that the new ones need in a newer version are
+#            updated by apt (listed in the build log and in that file; none is
+#            removed). The image's apt sources (/etc/apt) are not changed.
+RUN --mount=type=bind,from=jupydo,source=/builder,target=/jupydo \
+    --mount=type=bind,source=install-apt.sh,target=/tmp/install-apt.sh \
+    bash /tmp/install-apt.sh /jupydo/lists \
+ && sh /jupydo/modules/fix-ld-order.sh
+
+# ===== 2. JupyDo's Python: JupyterLab and the JupyterHub single-user server, in a
+# folder of its own, owned by root (users cannot break it; they install with pip --user)
+#   adds:    /opt/python4Jup
+#   touches: nothing (it is not on the PATH and it is not a kernel: your Pythons are)
+RUN --mount=type=bind,from=jupydo,source=/python,target=/jupydo-python \
+    glibc="$(getconf GNU_LIBC_VERSION | cut -d' ' -f2)"; \
+    for b in python python-legacy; do \
+      if [ "$(printf '%s\n%s\n' "$(cat /jupydo-python/$b/glibc)" "$glibc" | sort -V | head -1)" = "$(cat /jupydo-python/$b/glibc)" ]; then \
+        cp -a /jupydo-python/$b/python4Jup /opt/ && echo "JupyDo's Python: $b bundle (glibc $glibc)" && break; \
+      fi; \
+    done \
+ && /opt/python4Jup/bin/python3 --version \
+ && if [ -n "${PYTHONHOME:-}${PYTHONPATH:-}" ]; then \
+      real="$(readlink -f /opt/python4Jup/bin/python3)" \
+   && mv "$real" "$real-jupydo" \
+   && printf '#!/bin/sh\nexec "%s-jupydo" -E "$@"\n' "$real" > "$real" && chmod 755 "$real" \
+   && echo "JupyDo's Python ignores the image's PYTHONHOME/PYTHONPATH (started with -E)" >> /opt/jupydo/ld-paths.txt; \
+    fi
+
+# ===== 3. Kernels: every Python and R found in section 0 becomes a Jupyter kernel and
+# is test-started. A Python without ipykernel gets the kernel libraries of its version in
+# a folder of its own, appended at the END of its path (its own packages always win).
+# An R must already have IRkernel (JupyDo's automatic build would compile it; this file
+# does not). A Python older than 3.8 becomes a kernel only if it has its own ipykernel
+# (JupyDo's automatic build never makes it one: old-python-kernels.py).
+#   adds:    kernel specs in /opt/python4Jup/share/jupyter/kernels, /opt/jupydo/kernels.json,
+#            /opt/jupydo/kernel-libs (only the Python versions the image has)
+#   touches: a kernel spec of your image that starts a bare "python" is given the full
+#            path of that Python (or removed if it duplicates one of the new kernels)
+RUN --mount=type=bind,from=jupydo,source=/builder,target=/jupydo \
+    --mount=type=bind,from=jupydo,source=/kernel-libs,target=/jupydo-kernel-libs \
+    --mount=type=bind,source=old-python-kernels.py,target=/tmp/old-python-kernels.py \
+    mkdir -p /opt/jupydo/kernel-libs \
+ && for v in $(awk '$1 == "PY" {print $3}' /opt/jupydo/found.txt | sort -u); do \
+      t="cp${v/./}"; \
+      if [ -d "/jupydo-kernel-libs/$t" ]; then mkdir -p "/opt/jupydo/kernel-libs/$t" \
+        && cp -a "/jupydo-kernel-libs/$t/site" "/jupydo-kernel-libs/$t/manifest.txt" "/opt/jupydo/kernel-libs/$t/"; fi; \
+    done \
+ && /opt/python4Jup/bin/python3 /jupydo/modules/register-kernels.py /opt/jupydo/found.txt /nonexistent \
+ && /opt/python4Jup/bin/python3 /tmp/old-python-kernels.py /jupydo/modules/register-kernels.py \
+ && : > /opt/jupydo/modules-skipped.txt && : > /opt/jupydo/modules-failed.txt
+ENV JUPYDO_MODULES=""
+
+# ===== 4. Runtime: the default user, the entrypoint (at start it creates the JupyDo
+# user's account with sudo, then starts JupyterLab as that user), the stack check and the
+# self-test. The build stops here if the check fails.
+#   adds:    user jovyan, /usr/local/bin/jupydo-entrypoint, jupydo-check, jupydo-selftest,
+#            /usr/local/lib/jupydo
+#   touches: the image's ENTRYPOINT and CMD are replaced (JupyDo starts JupyterLab)
+RUN --mount=type=bind,from=jupydo,source=/builder,target=/jupydo \
+    (id jovyan >/dev/null 2>&1 || useradd -m -s /bin/bash jovyan) \
+ && mkdir -p /usr/local/lib/jupydo \
+ && install -m 755 /jupydo/modules/jupydo-entrypoint.sh /usr/local/bin/jupydo-entrypoint \
+ && install -m 755 /jupydo/modules/jupydo-check.sh /usr/local/bin/jupydo-check \
+ && install -m 755 /jupydo/modules/jupydo-selftest.py /usr/local/lib/jupydo/selftest.py \
+ && install -m 755 /jupydo/modules/fix-ld-order.sh /usr/local/lib/jupydo/fix-ld-order.sh \
+ && printf '#!/bin/sh\nexec /opt/python4Jup/bin/python3 /usr/local/lib/jupydo/selftest.py "$@"\n' \
+      > /usr/local/bin/jupydo-selftest && chmod 755 /usr/local/bin/jupydo-selftest \
+ && /usr/local/bin/jupydo-check
+ARG BASE_IMAGE
+ARG JUPYDO_BUILDER_COMMIT=c187eb460ceac3c24f5619343d532d9b7129c697
+LABEL org.jupydo.added-by-hand-to="${BASE_IMAGE}" org.jupydo.builder-commit="${JUPYDO_BUILDER_COMMIT}"
+ENV HOME=/home/jovyan
+WORKDIR /home/jovyan
+HEALTHCHECK NONE
+USER root
+ENTRYPOINT ["/usr/local/bin/jupydo-entrypoint"]
+CMD ["/opt/python4Jup/bin/jupyterhub-singleuser"]

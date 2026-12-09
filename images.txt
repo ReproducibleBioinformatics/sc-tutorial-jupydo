@@ -1,0 +1,5 @@
+# The authors' Docker images (leanderd/single-cell-analysis), pinned by digest.
+# tag     digest                                                                    built       system     Python  scanpy  R
+200402    sha256:9339f90daa8c5d7fb4cbecbebee533cdbbd43b3ed6bd853581cf816ff227161e   2020-04-10  Debian 10  3.7.7   1.4.6   3.6.3
+210114    sha256:71143c9c065bc12049ce50ae9c63ef07f32af07fa39d00940e4eb8c7e4811e5a   2021-01-14  Debian 10  3.8.6   1.6.1   4.0.3
+211119    sha256:b8bcb2b2927ff2559971af85f3d7d4ba642195a355c8943bb72d126367689769   2021-11-29  Debian 11  3.8     1.8.2   4.1.2
