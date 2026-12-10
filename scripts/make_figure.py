@@ -39,11 +39,11 @@ def color(name):
             return COLORS[t]
     return "#999999"
 
-fig = plt.figure(figsize=(15, 11))
-gs = fig.add_gridspec(2, 5, height_ratios=[1, 1.15], hspace=0.45, wspace=0.35)
+fig = plt.figure(figsize=(17, 11))
+gs = fig.add_gridspec(2, 6, height_ratios=[1, 1.15], hspace=0.45, wspace=0.35)
 
 # a. cluster sizes
-ax = fig.add_subplot(gs[0, :3])
+ax = fig.add_subplot(gs[0, :4])
 cols = [("authors", "authors' results\n(published, 2019)")] + ENVS
 for x, (env, label) in enumerate(cols):
     sizes = pd.Series(AUTHORS) if env == "authors" else obs[env]["louvain_r0.5"].value_counts()
@@ -61,46 +61,58 @@ from matplotlib.patches import Patch
 ax.legend(handles=[Patch(color=COLORS[t], label=t) for t in TYPES], fontsize=7, ncol=4, loc="upper center",
           bbox_to_anchor=(0.5, -0.13), frameon=False, title="cluster named as (Haber et al. label)", title_fontsize=7)
 
-# c. agreement between environments
-ax = fig.add_subplot(gs[0, 3:])
-n = len(ENVS); m = np.ones((n, n))
-for i, (a, _) in enumerate(ENVS):
-    for j, (b, _) in enumerate(ENVS):
-        m[i, j] = adjusted_rand_score(obs[a]["louvain_r0.5"].astype(str), obs[b].loc[obs[a].index, "louvain_r0.5"].astype(str))
-im = ax.imshow(m, vmin=0, vmax=1, cmap="viridis")
+# c. agreement between environments (the authors' per-cell clusters were never published)
+ax = fig.add_subplot(gs[0, 4:])
+names = ["authors"] + [e for e, _ in ENVS]
+n = len(names); m = np.full((n, n), np.nan)
+for i, a in enumerate(names):
+    for j, b in enumerate(names):
+        if "authors" not in (a, b):
+            m[i, j] = adjusted_rand_score(obs[a]["louvain_r0.5"].astype(str), obs[b].loc[obs[a].index, "louvain_r0.5"].astype(str))
+ax.imshow(np.zeros((n, n)), cmap="Greys", vmin=0, vmax=10)
+im = ax.imshow(np.ma.masked_invalid(m), vmin=0, vmax=1, cmap="viridis")
 for i in range(n):
     for j in range(n):
-        ax.text(j, i, f"{m[i, j]:.2f}", ha="center", va="center", color="white" if m[i, j] < 0.7 else "black", fontsize=9)
+        if np.isnan(m[i, j]):
+            ax.text(j, i, "not\npublished", ha="center", va="center", color="#777777", fontsize=6.5)
+        else:
+            ax.text(j, i, f"{m[i, j]:.2f}", ha="center", va="center", color="white" if m[i, j] < 0.7 else "black", fontsize=9)
+short = {"authors": "authors", "200402": "200402", "210114": "210114", "211119": "211119", "2019": "reconstructed"}
 ax.set_xticks(range(n)); ax.set_yticks(range(n))
-short = {"200402": "200402", "210114": "210114", "211119": "211119", "2019": "reconstructed"}
-ax.set_xticklabels([short[e] for e, _ in ENVS], fontsize=8); ax.set_yticklabels([short[e] for e, _ in ENVS], fontsize=8)
-ax.text(0, -0.16, "The authors' cluster of each cell was never published: not in b and c.", transform=ax.transAxes, fontsize=7.5)
+ax.set_xticklabels([short[e] for e in names], fontsize=8); ax.set_yticklabels([short[e] for e in names], fontsize=8)
 fig.colorbar(im, ax=ax, fraction=0.046)
 ax.set_title("c. Same clusters, cell by cell? (adjusted Rand index)", loc="left", fontsize=10)
 
-# b. composition by Haber's labels
-for k, (env, label) in enumerate(ENVS):
-    ax = fig.add_subplot(gs[1, k])
+# b. composition by Haber's labels (the authors' per-cell clusters were never published)
+bax = []
+ax = fig.add_subplot(gs[1, 0]); bax.append(ax)
+ax.set_facecolor("#eeeeee"); ax.set_xticks([]); ax.set_yticks([])
+ax.text(0.5, 0.5, "per-cell clusters\nnot published", ha="center", va="center", color="#777777", fontsize=8, transform=ax.transAxes)
+ax.set_title("authors' results (published, 2019)", fontsize=8)
+ax.text(-0.3, 1.13, "b. What each cluster is: fraction of its cells per Haber et al. label",
+        transform=ax.transAxes, fontsize=10)
+for k, (env, label) in enumerate(ENVS, start=1):
+    ax = fig.add_subplot(gs[1, k]); bax.append(ax)
     o = obs[env].dropna(subset=["haber"])
     t = pd.crosstab(o["louvain_r0.5"], o["haber"], normalize="index").reindex(columns=TYPES, fill_value=0)
     ax.imshow(t.values, vmin=0, vmax=1, cmap="Greys", aspect="auto")
     ax.set_xticks(range(len(TYPES))); ax.set_xticklabels(TYPES, rotation=90, fontsize=7)
     ax.set_yticks(range(len(t))); ax.set_yticklabels(t.index, fontsize=7)
     ax.set_title(label.replace("\n", " "), fontsize=8)
-    if k == 0:
-        ax.set_ylabel("cluster", fontsize=8)
-        ax.text(-0.45, 1.13, "b. What each cluster is: fraction of its cells per Haber et al. label",
-                transform=ax.transAxes, fontsize=10)
 
 # d. JupyDo vs original
-ax = fig.add_subplot(gs[1, 4]); ax.axis("off")
+fig.canvas.draw()
+pos = [a.get_position() for a in bax]
+ax = fig.add_axes([pos[0].x0, -0.2, pos[-1].x1 - pos[0].x0, 0.14]); ax.axis("off")
+xs = [(p_.x0 - pos[0].x0) / (pos[-1].x1 - pos[0].x0) for p_ in pos]
 d = pd.read_csv("docs/jupydo-comparison.tsv", sep="\t", dtype=str)
-ax.text(0, 1.06, "d. Authors' image vs the same\nimage with JupyDo", fontsize=10, va="bottom", transform=ax.transAxes)
-y = 0.95
-for _, r in d.iterrows():
-    ax.text(0, y, r["env"], fontsize=9, weight="bold", transform=ax.transAxes)
-    ax.text(0, y - 0.05, textwrap.fill(r["result"], 42), fontsize=7.5, va="top", transform=ax.transAxes)
-    y -= 0.24
+ax.text(-0.02, 1.0, "d. Each image without vs with JupyDo (same notebook, same machine)", fontsize=10, va="bottom", transform=ax.transAxes)
+ax.text(xs[0], 0.85, "authors' results", fontsize=9, weight="bold", transform=ax.transAxes)
+ax.text(xs[0], 0.72, "no image", fontsize=7.5, va="top", transform=ax.transAxes, color="#777777")
+for k, (_, r) in enumerate(d.iterrows(), start=1):
+    x = xs[k]
+    ax.text(x, 0.85, short[r["env"]] if r["env"] in short else r["env"], fontsize=9, weight="bold", transform=ax.transAxes)
+    ax.text(x, 0.72, textwrap.fill(r["result"], 30), fontsize=7.5, va="top", transform=ax.transAxes)
 fig.savefig("docs/figure.png", dpi=200, bbox_inches="tight")
 fig.savefig("docs/figure.pdf", bbox_inches="tight")
 print("docs/figure.png, docs/figure.pdf")
