@@ -12,8 +12,8 @@ import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from sklearn.metrics import adjusted_rand_score
 
-ENVS = [("2019", "2019 rebuilt\n(published versions)"), ("200402", "image 200402"),
-        ("210114", "image 210114"), ("211119", "image 211119\n(latest)")]
+ENVS = [("200402", "authors' image\n200402"), ("210114", "authors' image\n210114"),
+        ("211119", "authors' image\n211119 (latest)"), ("2019", "reconstructed\n(authors' 2019 versions)")]
 AUTHORS = {"TA": 2361, "EP (early)": 2246, "Stem": 2099, "Goblet": 1804, "EP (stress)": 1479,
            "Enterocyte": 1309, "Paneth": 646, "Enteroendocrine": 268, "Tuft": 245}
 TYPES = ["Stem", "TA", "EP", "Enterocyte", "Goblet", "Paneth", "Enteroendocrine", "Tuft"]
@@ -44,7 +44,7 @@ gs = fig.add_gridspec(2, 5, height_ratios=[1, 1.15], hspace=0.45, wspace=0.35)
 
 # a. cluster sizes
 ax = fig.add_subplot(gs[0, :3])
-cols = [("authors", "authors (2019,\npublished)")] + ENVS
+cols = [("authors", "authors' results\n(published, 2019)")] + ENVS
 for x, (env, label) in enumerate(cols):
     sizes = pd.Series(AUTHORS) if env == "authors" else obs[env]["louvain_r0.5"].value_counts()
     bottom = 0
@@ -72,7 +72,9 @@ for i in range(n):
     for j in range(n):
         ax.text(j, i, f"{m[i, j]:.2f}", ha="center", va="center", color="white" if m[i, j] < 0.7 else "black", fontsize=9)
 ax.set_xticks(range(n)); ax.set_yticks(range(n))
-ax.set_xticklabels([e for e, _ in ENVS], fontsize=8); ax.set_yticklabels([e for e, _ in ENVS], fontsize=8)
+short = {"200402": "200402", "210114": "210114", "211119": "211119", "2019": "reconstructed"}
+ax.set_xticklabels([short[e] for e, _ in ENVS], fontsize=8); ax.set_yticklabels([short[e] for e, _ in ENVS], fontsize=8)
+ax.text(0, -0.16, "The authors' cluster of each cell was never published: not in b and c.", transform=ax.transAxes, fontsize=7.5)
 fig.colorbar(im, ax=ax, fraction=0.046)
 ax.set_title("c. Same clusters, cell by cell? (adjusted Rand index)", loc="left", fontsize=10)
 
