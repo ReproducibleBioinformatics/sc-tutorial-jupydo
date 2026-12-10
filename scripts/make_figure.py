@@ -29,8 +29,7 @@ with open(f"{data}/Haber-et-al_mouse-intestinal-epithelium/GSE92332_Regional_UMI
 
 obs = {}
 for env, _ in ENVS:
-    a_ = ad.read_h5ad(f"results/{env}.h5ad", backed="r")
-    o = a_.obs.copy(); o[["umap1", "umap2"]] = np.asarray(a_.obsm["X_umap"])
+    o = ad.read_h5ad(f"results/{env}.h5ad", backed="r").obs.copy()
     o["haber"] = [haber.get(k) for k in zip(o.index, o["region"].astype(str), o["donor"].astype(str))]
     obs[env] = o
 base = TYPES  # color of a cluster = the Haber type its name starts with
@@ -40,8 +39,8 @@ def color(name):
             return COLORS[t]
     return "#999999"
 
-fig = plt.figure(figsize=(17, 15))
-gs = fig.add_gridspec(3, 6, height_ratios=[1, 0.8, 1.15], hspace=0.45, wspace=0.35)
+fig = plt.figure(figsize=(17, 11))
+gs = fig.add_gridspec(2, 6, height_ratios=[1, 1.15], hspace=0.45, wspace=0.35)
 
 # a. cluster sizes
 ax = fig.add_subplot(gs[0, :4])
@@ -82,18 +81,18 @@ short = {"authors": "authors", "200402": "200402", "210114": "210114", "211119":
 ax.set_xticks(range(n)); ax.set_yticks(range(n))
 ax.set_xticklabels([short[e] for e in names], fontsize=8); ax.set_yticklabels([short[e] for e in names], fontsize=8)
 fig.colorbar(im, ax=ax, fraction=0.046)
-ax.set_title("d. Same clusters, cell by cell? (adjusted Rand index)", loc="left", fontsize=10)
+ax.set_title("c. Same clusters, cell by cell? (adjusted Rand index)", loc="left", fontsize=10)
 
 # b. composition by Haber's labels (the authors' per-cell clusters were never published)
 bax = []
-ax = fig.add_subplot(gs[2, 0]); bax.append(ax)
+ax = fig.add_subplot(gs[1, 0]); bax.append(ax)
 ax.set_facecolor("#eeeeee"); ax.set_xticks([]); ax.set_yticks([])
 ax.text(0.5, 0.5, "per-cell clusters\nnot published", ha="center", va="center", color="#777777", fontsize=8, transform=ax.transAxes)
 ax.set_title("authors' results (published, 2019)", fontsize=8)
-ax.text(-0.3, 1.13, "c. What each cluster is: fraction of its cells per Haber et al. label",
+ax.text(-0.3, 1.13, "b. What each cluster is: fraction of its cells per Haber et al. label",
         transform=ax.transAxes, fontsize=10)
 for k, (env, label) in enumerate(ENVS, start=1):
-    ax = fig.add_subplot(gs[2, k]); bax.append(ax)
+    ax = fig.add_subplot(gs[1, k]); bax.append(ax)
     o = obs[env].dropna(subset=["haber"])
     t = pd.crosstab(o["louvain_r0.5"], o["haber"], normalize="index").reindex(columns=TYPES, fill_value=0)
     ax.imshow(t.values, vmin=0, vmax=1, cmap="Greys", aspect="auto")
@@ -101,26 +100,13 @@ for k, (env, label) in enumerate(ENVS, start=1):
     ax.set_yticks(range(len(t))); ax.set_yticklabels(t.index, fontsize=7)
     ax.set_title(label.replace("\n", " "), fontsize=8)
 
-# b. UMAP of each run; the authors' one is their own figure, from their notebook (cell 49)
-ax = fig.add_subplot(gs[1, 0]); ax.axis("off")
-ax.imshow(plt.imread("docs/authors_umap_1906.png")[30:465, 15:475], aspect="auto")
-ax.set_title("authors' results (published, 2019)\n(their own figure, notebook cell 49)", fontsize=8)
-ax.text(-0.05, 1.2, "b. UMAP, cells coloured by cluster", transform=ax.transAxes, fontsize=10)
-for k, (env, label) in enumerate(ENVS, start=1):
-    ax = fig.add_subplot(gs[1, k])
-    o = obs[env]
-    ax.scatter(o["umap1"], o["umap2"], s=0.3, c=[color(v) for v in o["louvain_r0.5"].astype(str)], rasterized=True)
-    for name, g in o.groupby("louvain_r0.5"):
-        ax.text(g["umap1"].median(), g["umap2"].median(), str(name), fontsize=6.5, ha="center", weight="bold")
-    ax.set_xticks([]); ax.set_yticks([]); ax.set_title(label.replace("\n", " "), fontsize=8)
-
 # d. JupyDo vs original
 fig.canvas.draw()
 pos = [a.get_position() for a in bax]
-ax = fig.add_axes([pos[0].x0, pos[0].y0 - 0.17, pos[-1].x1 - pos[0].x0, 0.1]); ax.axis("off")
+ax = fig.add_axes([pos[0].x0, -0.2, pos[-1].x1 - pos[0].x0, 0.14]); ax.axis("off")
 xs = [(p_.x0 - pos[0].x0) / (pos[-1].x1 - pos[0].x0) for p_ in pos]
 d = pd.read_csv("docs/jupydo-comparison.tsv", sep="\t", dtype=str)
-ax.text(-0.02, 1.0, "e. Each image without vs with JupyDo (same notebook, same machine)", fontsize=10, va="bottom", transform=ax.transAxes)
+ax.text(-0.02, 1.0, "d. Each image without vs with JupyDo (same notebook, same machine)", fontsize=10, va="bottom", transform=ax.transAxes)
 ax.text(xs[0], 0.85, "authors' results", fontsize=9, weight="bold", transform=ax.transAxes)
 ax.text(xs[0], 0.72, "no image", fontsize=7.5, va="top", transform=ax.transAxes, color="#777777")
 for k, (_, r) in enumerate(d.iterrows(), start=1):
