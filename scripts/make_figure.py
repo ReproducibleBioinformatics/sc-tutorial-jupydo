@@ -59,7 +59,7 @@ ax.set_ylabel("cells"); ax.set_ylim(0, 13600)
 ax.set_title("a. Clusters (Louvain, resolution 0.5): 12457 cells in every run", loc="left", fontsize=10)
 from matplotlib.patches import Patch
 ax.legend(handles=[Patch(color=COLORS[t], label=t) for t in TYPES], fontsize=7, ncol=4, loc="upper center",
-          bbox_to_anchor=(0.5, -0.13), frameon=False, title="cluster named as (Haber et al. label)", title_fontsize=7)
+          bbox_to_anchor=(0.5, -0.13), frameon=False, title="cluster name: given by the notebook (authors, reconstructed) or the most common Haber et al. label (authors' images, fix 6)", title_fontsize=7)
 
 # c. agreement between environments (the authors' per-cell clusters were never published)
 ax = fig.add_subplot(gs[0, 4:])
